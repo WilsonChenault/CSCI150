@@ -17,8 +17,11 @@ class Ship:
     alive: bool = True
     dash_timer: int = 0
     used_dash: bool = False
+    dash_counter: int = 0
     field_timer: int = 0
     used_field: bool = False
+    used_field_cooldown: bool = False
+    field_counter: int = 0
 
     def draw(self, surface, lasers: list):
 
@@ -86,10 +89,12 @@ class Ship:
 
             # Start the used_dash cooldown
             self.used_dash = True
+            self.dash_counter += 1
 
     def draw_force_field(self, surface) -> 'pygame.Rect':
 
         anim = pygame.draw.circle(surface, (125, 125, 255), (self.x, self.y), self.radius * 4)
+        anim = pygame.draw.circle(surface, (0, 0, 0), (self.x, self.y), self.radius * 3.5)
 
         return anim
 
@@ -187,7 +192,7 @@ class Laser:
         cosine = self.size * math.cos(-self.angle)
         sine = self.size * math.sin(-self.angle)
 
-        # Our defined pivot points for each triangle
+        # Calculate end and start points of line
         right_vertice = (self.x + cosine, self.y - sine)
         left_vertice = (self.x - cosine, self.y + sine)
 
@@ -195,6 +200,36 @@ class Laser:
             return True
 
         return False
+
+    def force_field_collision(self, ship: 'Ship'):
+
+        # Recalculate start and end points to check if either has collided
+        cosine = self.size * math.cos(-self.angle)
+        sine = self.size * math.sin(-self.angle)
+
+        right_vertice = (self.x + cosine, self.y - sine)
+        left_vertice = (self.x - cosine, self.y + sine)
+
+        # Find i and j vectors for each vertice (distance from ship)
+        right_vector = (ship.x - right_vertice[0],
+                        ship.y - right_vertice[1])
+        left_vector  = (ship.x - left_vertice[0],
+                        ship.y - left_vertice[1])
+
+        # Check if collision
+        field = (ship.radius * 4) ** 2
+        inside = (ship.radius * 3.5) ** 2
+        if magnitude(right_vector) < inside or magnitude(left_vector) < inside:
+            self.x = 1000
+            self.y = 1000
+        elif magnitude(right_vector) < field:
+            slope = -1 / compute_slope((ship.x, ship.y), right_vector)
+            self.angle = compute_incidence_angle(self, right_vector, slope)
+            self.deflected = True
+        elif magnitude(left_vector) < field:
+            slope = -1 / compute_slope((ship.x, ship.y), left_vector)
+            self.angle = compute_incidence_angle(self, left_vector, slope)
+            self.deflected = True
 
 @dataclass
 class Bouncer:
@@ -269,6 +304,31 @@ class Bouncer:
             return True
 
         return False
+
+    def force_field_collision(self, ship: 'Ship'):
+
+        # Recalculate start and end points to check if either has collided
+        cosine = self.size * math.cos(-self.angle)
+        sine = self.size * math.sin(-self.angle)
+
+        right_vertice = (self.x + cosine, self.y - sine)
+        left_vertice = (self.x - cosine, self.y + sine)
+
+        # Find i and j vectors for each vertice (distance from ship)
+        right_vector = (ship.x - right_vertice[0],
+                        ship.y - right_vertice[1])
+        left_vector = (ship.x - left_vertice[0],
+                       ship.y - left_vertice[1])
+
+        # Check if collision
+        field = (ship.radius * 4) ** 2
+        inside = (ship.radius * 3.5) ** 2
+        if magnitude(right_vector) < inside or magnitude(left_vector) < inside:
+            self.x = 1000
+            self.y = 1000
+        elif magnitude(right_vector) < field or magnitude(left_vector) < field:
+            self.angle *= ship.angle
+            self.deflected = True
 
 @dataclass
 class Bomber:
@@ -355,6 +415,31 @@ class Bomber:
 
         return bomb
 
+    def force_field_collision(self, ship: 'Ship'):
+
+        # Recalculate start and end points to check if either has collided
+        cosine = self.size * math.cos(-self.angle)
+        sine = self.size * math.sin(-self.angle)
+
+        right_vertice = (self.x + cosine, self.y - sine)
+        left_vertice = (self.x - cosine, self.y + sine)
+
+        # Find i and j vectors for each vertice (distance from ship)
+        right_vector = (ship.x - right_vertice[0],
+                        ship.y - right_vertice[1])
+        left_vector = (ship.x - left_vertice[0],
+                       ship.y - left_vertice[1])
+
+        # Check if collision
+        field = (ship.radius * 4) ** 2
+        inside = (ship.radius * 3.5) ** 2
+        if magnitude(right_vector) < inside or magnitude(left_vector) < inside:
+            self.x = 1000
+            self.y = 1000
+        elif magnitude(right_vector) < field or magnitude(left_vector) < field:
+            self.angle *= ship.angle
+            self.deflected = True
+
 @dataclass
 class Animation:
 
@@ -392,11 +477,41 @@ def check_cooldown(time: float, on_cooldown: bool, clock: 'pygame.Clock') -> tup
 
         if time > 5000:
             time = 0
+            clock.tick()
             return_cooldown = False
         else:
             return_cooldown = True
+    else:
+        clock.tick()
 
     return time, return_cooldown
+
+def cooldown_number(timer: int) -> str:
+
+    # First, catch if cooldown is ready
+    if timer == 0:
+        return_string = 'READY'
+    else:
+        return_string = str(round((5000 - timer) / 1000, 1))
+
+    return return_string
+
+def cooldown_boxes(surface, timers: tuple[int, int], positions: tuple[tuple, tuple], resolution: tuple[int, int]):
+
+    # Function to render little gray boxes in the bottom left to represent timer -- first, determine length
+    length = 0.15 * resolution[0] # 15% of screen
+    progress = [timers[0] / 5000, timers[1] / 5000]
+
+    if progress[0] == 0:
+        progress[0] = 1
+    if progress[1] == 0:
+        progress[1] = 1
+
+    # Render the boxes - https://www.pygame.org/docs/ref/draw.html#pygame.draw.rect
+    dash_box = Rect(positions[0][0], positions[0][1], int(length * progress[0]), resolution[1] * 0.05)
+    field_box = Rect(positions[1][0], positions[1][1], int(length * progress[1]), resolution[1] * 0.05)
+    pygame.draw.rect(surface, (125, 125, 125), dash_box)
+    pygame.draw.rect(surface, (125, 125, 125), field_box)
 
 # Laser functions
 def generate_lasers(ship: 'Ship', num: int, scalar: float, weights: list[float], screen_size: tuple[int, int]) -> list:
@@ -440,8 +555,8 @@ def generate_lasers(ship: 'Ship', num: int, scalar: float, weights: list[float],
 def generate_burst(ship_point: tuple[int, int], laser_point: tuple[int, int], scalar: float) -> list['Laser']:
 
     # Some mathematical set up to generate the burst of lasers
-    ihat, jhat = compute_vectors(laser_point, ship_point)
-    angle = compute_angle((ihat, jhat))
+    ihat, jhat = compute_vector(laser_point, ship_point)
+    angle = compute_angle((ihat, jhat), (10, 0))
 
     # Randomize number of lasers (must be odd, 5 to 13) and velocity
     base = random.randint(2, 6)
@@ -540,7 +655,24 @@ def sign(value: int | float) -> int:
 
     return 1
 
-def compute_vectors(start_point: tuple[int, int], end_point: tuple[int, int]) -> tuple[float, float]:
+def dot(vector_a: tuple[float, float], vector_b: tuple[float, float]) -> float:
+
+    # Googled: "python math.dot product" -- was told to use NumPy which I've done before but I felt like making my own
+    value = 0
+    if len(vector_a) != len(vector_b):
+        raise ValueError('The vectors are not the same dimension')
+    else:
+        for i in range(len(vector_a)):
+            value += vector_a[i] * vector_b[i]
+
+    return value
+
+def magnitude(vector: tuple[float, float]) -> float:
+
+    mag = vector[0]**2 + vector[1]**2
+    return mag
+
+def compute_vector(start_point: tuple, end_point: tuple) -> tuple[float, float]:
 
     # Returns a tuple of î and ĵ vectors that point towards the endpoint from startpoint
     x = end_point[0] - start_point[0]
@@ -554,13 +686,15 @@ def compute_vectors(start_point: tuple[int, int], end_point: tuple[int, int]) ->
 
     return x, y
 
-def compute_angle(vector: tuple[float, float]) -> float:
+def compute_angle(vector_a: tuple[float, float], vector_b: tuple[float, float]) -> float:
 
-    # Googled: "python.math inverse tangent"
-    # Takes a vector and computes the angle between the vector and the axis (within the triangle),
-    # so we need to adjust our output depending on direction
-    ihat, jhat = vector # Unpack vector
-    angle = math.atan(jhat/ihat) # tan^-1(y/x), radians
+    # Googled: "python.math inverse tangent", "find angle between two vectors" (dot product... duh...)
+    # Finds angle θ between two vectors
+    # Unpack vectors
+    ihat, jhat = vector_a
+    xhat, yhat = vector_b
+    mag_a, mag_b = magnitude(vector_a), magnitude(vector_b)
+    angle = math.asin(dot(vector_a, vector_b) / (mag_a * mag_b))
 
     # Find offset
     offset = 0
@@ -575,19 +709,65 @@ def compute_angle(vector: tuple[float, float]) -> float:
 
     return angle
 
+def compute_incidence_angle(laser, tangent_point: tuple[float, float], tangent_slope: float) -> float:
+
+    # Finds the angle of incidence for a laser up against a tangent line
+    # Find i and j for the tangent line
+    end_point = (tangent_point[0] + 10, int(tangent_point[1] + 10 * tangent_slope))
+    ihat, jhat = compute_vector(tangent_point, end_point)
+
+    # Find x and y for laser direction
+    laser_point = (laser.size * math.cos(laser.angle), laser.size * math.sin(laser.angle))
+    xhat, yhat = compute_vector(tangent_point, laser_point)
+
+    # Find angle between the two vectors
+    angle = compute_angle((ihat, jhat), (xhat, yhat))
+
+    return angle
+
+def compute_slope(point1: tuple, point2: tuple) -> float:
+
+    # Find slope of two points
+    numer = point2[1] - point1[1]
+    denom = point2[0] - point1[0]
+
+    return numer/denom
+
 # Draw functions
-def set_text(string, coord_x, coord_y, font_size): # Function to set text
+def set_text(string, coord_x, coord_y, font_size, color: tuple[int, int, int] = (255, 255, 255)): # Function to set text
 
     # Taken from notes from class, the early pygame stuff (rewritten so I understand it a little better)
     font = pygame.font.Font('freesansbold.ttf', font_size)
-    text = font.render(string, True, (0,0,0))
+    text = font.render(string, True, color)
     text_rect = text.get_rect()
     text_rect.center = (coord_x, coord_y)
 
     return text, text_rect
 
+def draw_texts(surface, text_list: list[tuple]):
+
+    for text in text_list:
+        surface.blit(text[0], text[1])
+
+def game_over_screen(surface, resolution: tuple[int, int], scores: list[int], counters: tuple[int, int]):
+
+    # When the ship is dead, display screen with scores!
+    x, y = resolution # Unpack coords
+    laser_counts = [scores[0] // 1, scores[1] // 4, scores[2] // 4, scores[3] // 3]
+    text_list = [
+        set_text('YOUR SCORE:', x * 0.33, y * 0.4, 48),
+        set_text(str(sum(scores)), x * 0.33, y * 0.5, 48),
+
+        set_text(f'{laser_counts[0]} x 1 = {scores[0]}', x * 0.6, y * 0.2, 36),
+        set_text(f'{laser_counts[3]} x 3 = {scores[3]}', x * 0.6, y * 0.4, 36, (255, 255, 0)),
+        set_text(f'{laser_counts[1]} x 4 = {scores[1]}', x * 0.6, y * 0.6, 36, (255, 0, 255)),
+        set_text(f'{laser_counts[2]} x 4 = {scores[2]}', x * 0.6, y * 0.8, 36, (255, 0, 0))
+    ]
+
+    draw_texts(surface, text_list)
+
 def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 'pygame.Clock'],
-             prolong_render: list['Animation']):
+             prolong_render: list['Animation'], scores: list[int]):
 
     surface.fill('black')
     resolution = surface.get_size()
@@ -603,7 +783,26 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
 
         # Keep track of dash cooldown
         ship.dash_timer, ship.used_dash = check_cooldown(ship.dash_timer, ship.used_dash, clocks[0])
-        ship.field_timer, ship.used_field = check_cooldown(ship.field_timer, ship.used_field, clocks[1])
+        ship.field_timer, ship.used_field_cooldown = check_cooldown(ship.field_timer, ship.used_field_cooldown, clocks[1])
+
+        # Render score & cooldown texts
+        text_list = [
+            set_text(str(sum(scores)), resolution[0] * 0.5, resolution[1] * 0.05, 36),
+            set_text(str(scores[0]), resolution[0] * 0.3, resolution[1] * 0.05, 20),
+            set_text(str(scores[3]), resolution[0] * 0.4, resolution[1] * 0.05, 20, (255, 255, 0)),
+            set_text(str(scores[1]), resolution[0] * 0.6, resolution[1] * 0.05, 20, (255, 0, 255)),
+            set_text(str(scores[2]), resolution[0] * 0.7, resolution[1] * 0.05, 20, (255, 0, 0)),
+            set_text(cooldown_number(ship.dash_timer), resolution[0] * 0.075, resolution[1] * 0.85, 24),
+            set_text(cooldown_number(ship.field_timer), resolution[0] * 0.075, resolution[1] * 0.95, 24)
+        ]
+
+        boxes = [
+            (resolution[0] * 0.01, resolution[1] * 0.825),
+            (resolution[0] * 0.01, resolution[1] * 0.925)
+        ]
+
+        cooldown_boxes(surface, (ship.dash_timer, ship.field_timer), (boxes[0], boxes[1]), resolution)
+        draw_texts(surface, text_list)
 
         for laser in lasers:
             laser.draw(surface)
@@ -612,22 +811,8 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
             if ship.used_field:
 
                 if not laser.deflected:
-                    i = ship.x - laser.x
-                    j = ship.y - laser.y
 
-                    if (i ** 2 + j ** 2) < 40 ** 2:
-                        if laser.x < ship.x:
-                            laser.angle += math.pi
-                        else:
-                            laser.angle -= math.pi
-
-                        if laser.y < ship.y:
-                            laser.angle -= math.pi/2
-                        else:
-                            laser.angle += math.pi/2
-
-                        laser.velocity *= 2.5
-                        laser.deflected = True
+                    laser.force_field_collision(ship)
 
             if laser.collide(hitbox):
 
@@ -657,6 +842,9 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
                 else:
                     laser.time += laser.clock.tick()
 
+    else:
+        game_over_screen(surface, resolution, scores, (ship.dash_counter, ship.field_counter))
+
     pygame.display.update()
 
 # Googled: "python how to denote a function has two return values of different types" to make code cleaner
@@ -682,7 +870,7 @@ def main():
     weights = [1, 0, 0, 0] # Debug initialization
     ship = Ship(10, int(resolution[0] * 0.5), int(resolution[1] * 0.5), 0, 0)
     difficulty, time, timer = 1, 0, 500 # Timing and difficulty to make get harder over time
-    score = 0 # Initialize score
+    scores = [0, 0, 0, 0] # Initialize score
     prolong_render = [] # For prolong_explosion()
 
     # Initialize cooldown timers and clocks
@@ -695,7 +883,7 @@ def main():
 
     running = True
     while running:
-        draw_all(surface, ship, lasers, clocks, prolong_render)
+        draw_all(surface, ship, lasers, clocks, prolong_render, scores)
 
         for event in pygame.event.get():
             if event.type == QUIT:
@@ -729,8 +917,9 @@ def main():
                 elif event.key == K_SPACE:
                     ship.dash(surface)
                 elif event.key == K_f:
-                    if not ship.used_field:
-                        ship.used_field = True
+                    if not ship.used_field_cooldown:
+                        ship.used_field, ship.used_field_cooldown = True, True
+                        ship.field_counter += 1
 
                         animation = Animation(ship, pygame.time.Clock(), 1, 750)
                         prolong_render.append(animation)
@@ -759,11 +948,14 @@ def main():
             # Increase score for every survived laser, more for different types
             # Googled: python how to check type of object
             if type(laser) is Laser:
-                score += 1
+                if laser.color == (255, 255, 0):
+                    scores[3] += 3
+                else:
+                    scores[0] += 1
             elif type(laser) is Bouncer:
-                score += 5
+                scores[1] += 4
             elif type(laser) is Bomber:
-                score += 3
+                scores[2] += 4
 
                 if laser.exploded:
                     explosion = Animation(laser, pygame.time.Clock(), 0, 400)
@@ -803,7 +995,7 @@ def main():
         pygame.time.delay(4)
         time += clock.tick() # Tick the clock so it slowly adds up to 3000 ms and then resets in the if statement above
 
-    print(score)
+    print(sum(scores))
     pygame.quit()
 
 main()
