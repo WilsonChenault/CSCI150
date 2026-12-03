@@ -753,15 +753,15 @@ def game_over_screen(surface, resolution: tuple[int, int], scores: list[int], co
 
     # When the ship is dead, display screen with scores!
     x, y = resolution # Unpack coords
-    laser_counts = [scores[0] // 1, scores[1] // 4, scores[2] // 4, scores[3] // 3]
+    laser_counts = [scores[0] // 1, scores[1] // 3, scores[2] // 2, scores[3] // 2]
     text_list = [
         set_text('YOUR SCORE:', x * 0.33, y * 0.4, 48),
         set_text(str(sum(scores)), x * 0.33, y * 0.5, 48),
 
-        set_text(f'{laser_counts[0]} x 1 = {scores[0]}', x * 0.6, y * 0.2, 36),
-        set_text(f'{laser_counts[3]} x 3 = {scores[3]}', x * 0.6, y * 0.4, 36, (255, 255, 0)),
-        set_text(f'{laser_counts[1]} x 4 = {scores[1]}', x * 0.6, y * 0.6, 36, (255, 0, 255)),
-        set_text(f'{laser_counts[2]} x 4 = {scores[2]}', x * 0.6, y * 0.8, 36, (255, 0, 0))
+        set_text(f'{laser_counts[0]} x 1 = {scores[0]}', x * 0.66, y * 0.2, 36),
+        set_text(f'{laser_counts[3]} x 2 = {scores[3]}', x * 0.66, y * 0.4, 36, (255, 255, 0)),
+        set_text(f'{laser_counts[2]} x 2 = {scores[2]}', x * 0.66, y * 0.6, 36, (255, 0, 0)),
+        set_text(f'{laser_counts[1]} x 3 = {scores[1]}', x * 0.66, y * 0.8, 36, (255, 0, 255))
     ]
 
     draw_texts(surface, text_list)
@@ -790,8 +790,8 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
             set_text(str(sum(scores)), resolution[0] * 0.5, resolution[1] * 0.05, 36),
             set_text(str(scores[0]), resolution[0] * 0.3, resolution[1] * 0.05, 20),
             set_text(str(scores[3]), resolution[0] * 0.4, resolution[1] * 0.05, 20, (255, 255, 0)),
-            set_text(str(scores[1]), resolution[0] * 0.6, resolution[1] * 0.05, 20, (255, 0, 255)),
-            set_text(str(scores[2]), resolution[0] * 0.7, resolution[1] * 0.05, 20, (255, 0, 0)),
+            set_text(str(scores[2]), resolution[0] * 0.6, resolution[1] * 0.05, 20, (255, 0, 0)),
+            set_text(str(scores[1]), resolution[0] * 0.7, resolution[1] * 0.05, 20, (255, 0, 255)),
             set_text(cooldown_number(ship.dash_timer), resolution[0] * 0.075, resolution[1] * 0.85, 24),
             set_text(cooldown_number(ship.field_timer), resolution[0] * 0.075, resolution[1] * 0.95, 24)
         ]
@@ -949,13 +949,13 @@ def main():
             # Googled: python how to check type of object
             if type(laser) is Laser:
                 if laser.color == (255, 255, 0):
-                    scores[3] += 3
+                    scores[3] += 2
                 else:
                     scores[0] += 1
             elif type(laser) is Bouncer:
-                scores[1] += 4
+                scores[1] += 3
             elif type(laser) is Bomber:
-                scores[2] += 4
+                scores[2] += 2
 
                 if laser.exploded:
                     explosion = Animation(laser, pygame.time.Clock(), 0, 400)
@@ -985,7 +985,6 @@ def main():
             new_lasers = generate_lasers(ship, 1, speed_factor, weights, surface.get_size())
             for new_laser in new_lasers:
                 lasers.append(new_laser)
-
 
         # As time goes on, game gets harder
         time_lived = pygame.time.get_ticks()
