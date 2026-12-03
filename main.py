@@ -13,6 +13,7 @@ class Ship:
     y: int # Pixels
     angle: float # Radians
     velocity: float # Pixels/frame
+    stamina: int = 250
     color: tuple[int, int, int] = (255, 255, 255) # Will default be white but setting as a variable just in case
     alive: bool = True
     dash_timer: int = 0
@@ -49,13 +50,19 @@ class Ship:
     def rotate(self, angle):
         self.angle += angle
 
-    def accelerate(self, speed: float, speed_factor: float):
+    def accelerate(self, speed: float, speed_factor: float, sprint: bool):
         self.velocity += speed * speed_factor
 
-        if self.velocity > 10 * speed_factor:
-            self.velocity = 10 * speed_factor
-        if self.velocity < -10 * speed_factor:
-            self.velocity = -10 * speed_factor
+        if not sprint:
+            if self.velocity > 12.5 * speed_factor:
+                self.velocity = 12.5 * speed_factor
+            if self.velocity < -12.5 * speed_factor:
+                self.velocity = -12.5 * speed_factor
+        else:
+            if self.velocity > 37.5 * speed_factor:
+                self.velocity = 37.5 * speed_factor
+            if self.velocity < -12.5 * speed_factor:
+                self.velocity = -12.5 * speed_factor
 
     def move(self, screen_size: tuple[int, int]):
 
@@ -931,9 +938,9 @@ def main():
         if keys[K_d]:
             ship.rotate(0.05 * math.pi * speed_factor)
         if keys[K_w]:
-            ship.accelerate(0.1, speed_factor)
+            ship.accelerate(0.125, speed_factor, False)
         if keys[K_s]:
-            ship.accelerate(-0.1, speed_factor)
+            ship.accelerate(-0.125, speed_factor, False)
 
         # Remove distant, out of sight lasers
         remove_lasers = []
@@ -960,6 +967,9 @@ def main():
                 if laser.exploded:
                     explosion = Animation(laser, pygame.time.Clock(), 0, 400)
                     prolong_render.append(explosion)
+
+            if laser.x > 900:
+                ship.stamina += 50
 
         # Prolong explosion render
         remove_render = []
