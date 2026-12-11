@@ -13,18 +13,18 @@ class Ship:
     y: int # Pixels
     angle: float # Radians
     velocity: float # Pixels/frame
-    stamina: int = 250
+    stamina: int = 250 # Older features that I'm leaving the skeleton for because I might want to add them later
     color: tuple[int, int, int] = (255, 255, 255) # Will default be white but setting as a variable just in case
     alive: bool = True
     dash_timer: int = 0
     used_dash: bool = False
-    dash_counter: int = 0
+    dash_counter: int = 0 # Older features that I'm leaving the skeleton for because I might want to add them later
     field_timer: int = 0
     used_field: bool = False
     used_field_cooldown: bool = False
-    field_counter: int = 0
+    field_counter: int = 0 # Older features that I'm leaving the skeleton for because I might want to add them later
 
-    def draw(self, surface, lasers: list):
+    def draw(self, surface):
 
         # Some weird stuff to create an arrowhead shape based on angle
         # Our position gives the circumcenter of the triangle. We can use the angle to determine the location
@@ -53,7 +53,7 @@ class Ship:
     def accelerate(self, speed: float, speed_factor: float, sprint: bool):
         self.velocity += speed * speed_factor
 
-        if not sprint:
+        if not sprint: # Old unused code that I may use later
             if self.velocity > 12.5 * speed_factor:
                 self.velocity = 12.5 * speed_factor
             if self.velocity < -12.5 * speed_factor:
@@ -98,12 +98,10 @@ class Ship:
             self.used_dash = True
             self.dash_counter += 1
 
-    def draw_force_field(self, surface) -> 'pygame.Rect':
+    def draw_force_field(self, surface):
 
-        anim = pygame.draw.circle(surface, (125, 125, 255), (self.x, self.y), self.radius * 4)
-        anim = pygame.draw.circle(surface, (0, 0, 0), (self.x, self.y), self.radius * 3.5)
-
-        return anim
+        pygame.draw.circle(surface, (125, 125, 255), (self.x, self.y), self.radius * 4)
+        pygame.draw.circle(surface, (0, 0, 0), (self.x, self.y), self.radius * 3.5)
 
     # Animation methods!
     def dash_animation(self, surface, x_hat: float, y_hat: float):
@@ -177,11 +175,12 @@ class Laser:
 
         pygame.draw.line(surface, 'white', right_vertice, left_vertice, 1)
 
-    def move(self, screen_size: tuple[int, int]):
+    def move(self, resolution: tuple[int, int]):
+
         self.x += self.velocity * math.cos(self.angle)
         self.y += self.velocity * math.sin(self.angle)
 
-    def should_destroy(self, force_field, screen_size: tuple[int, int]) -> bool:
+    def should_destroy(self, screen_size: tuple[int, int]) -> bool:
 
         if self.x >= screen_size[0] + 50:
             return True
@@ -285,7 +284,7 @@ class Bouncer:
                 self.bounce(math.pi/2)
                 self.bounces += 1
 
-    def should_destroy(self, force_field, screen_size: tuple[int, int]) -> bool:
+    def should_destroy(self, screen_size: tuple[int, int]) -> bool:
 
         if self.x >= screen_size[0] + 50:
             return True
@@ -374,12 +373,12 @@ class Bomber:
             self.color = (255, 0, 0)
             self.ready = True
 
-    def move(self, screen_size: tuple[int, int]):
+    def move(self, resolution: tuple[int, int]):
 
         self.x += self.velocity * math.cos(self.angle)
         self.y += self.velocity * math.sin(self.angle)
 
-    def should_destroy(self, force_field, screen_size: tuple[int, int]) -> bool:
+    def should_destroy(self, screen_size: tuple[int, int]) -> bool:
 
         if self.x >= screen_size[0] + 50:
             return True
@@ -405,13 +404,6 @@ class Bomber:
         left_vertice = (self.x - cosine, self.y + sine)
 
         if hitbox.collidepoint(right_vertice) or hitbox.collidepoint(left_vertice):
-            return True
-
-        return False
-
-    def explode(self, bomb: 'pygame.Rect', hitbox: 'pygame.Rect') -> bool:
-
-        if hitbox.colliderect(bomb):
             return True
 
         return False
@@ -475,6 +467,14 @@ class Animation:
             self.anim_item.draw_force_field(surface)
 
 # Ship functions
+def explode(bomb: 'pygame.Rect', hitbox: 'pygame.Rect') -> bool:
+
+    # Decide if ship was hit by bomb
+    if hitbox.colliderect(bomb):
+        return True
+
+    return False
+
 def check_cooldown(time: float, on_cooldown: bool, clock: 'pygame.Clock') -> tuple[float, bool]:
 
     # Keeps track of dash cooldown
@@ -581,7 +581,6 @@ def generate_burst(ship_point: tuple[int, int], laser_point: tuple[int, int], sc
 def laser_weights(difficulty: int) -> list[float]:
 
     # Produce weights for laser generation chance based on difficulty
-    basic, bounce, bomb, burst = 1, 0, 0, 0
     if difficulty > 10:
         basic = 0.25
         bounce = 0.50
@@ -664,7 +663,7 @@ def sign(value: int | float) -> int:
 
 def dot(vector_a: tuple[float, float], vector_b: tuple[float, float]) -> float:
 
-    # Googled: "python math.dot product" -- was told to use NumPy which I've done before but I felt like making my own
+    # Googled: "python math.dot product" -- was told to use NumPy which I've done before, but I felt like making my own
     value = 0
     if len(vector_a) != len(vector_b):
         raise ValueError('The vectors are not the same dimension')
@@ -697,24 +696,18 @@ def compute_angle(vector_a: tuple[float, float], vector_b: tuple[float, float]) 
 
     # Googled: "python.math inverse tangent", "find angle between two vectors" (dot product... duh...)
     # Finds angle θ between two vectors
-    # Unpack vectors
-    ihat, jhat = vector_a
-    xhat, yhat = vector_b
     mag_a, mag_b = magnitude(vector_a), magnitude(vector_b)
-    angle = math.asin(dot(vector_a, vector_b) / (mag_a * mag_b))
-
-    # Find offset
-    offset = 0
-    if sign(ihat) == 1 and sign(jhat) == 1:
-        offset = 0
-    elif sign(ihat) == -1 and sign(jhat) == 1:
-        offset = math.pi
-    elif sign(ihat) == -1 and sign(jhat) == -1:
-        offset = math.pi
-
-    angle += offset
+    angle = math.acos(dot(vector_a, vector_b) / (mag_a * mag_b))
 
     return angle
+
+def compute_slope(point1: tuple, point2: tuple) -> float:
+
+    # Find slope of two points
+    numer = point2[1] - point1[1]
+    denom = point2[0] - point1[0]
+
+    return numer/denom
 
 def compute_incidence_angle(laser, tangent_point: tuple[float, float], tangent_slope: float) -> float:
 
@@ -732,18 +725,46 @@ def compute_incidence_angle(laser, tangent_point: tuple[float, float], tangent_s
 
     return angle
 
-def compute_slope(point1: tuple, point2: tuple) -> float:
+# Save score functions
+def save_score_to_file(file, score, username):
 
-    # Find slope of two points
-    numer = point2[1] - point1[1]
-    denom = point2[0] - point1[0]
+    # Appends the score and username to file
+    with open(file, 'a') as f:
+        f.write(f'{username} {score} \n')
 
-    return numer/denom
+    f.close()
+
+def unpack_score_file(file) -> dict[int, str]:
+
+    # Unpacks all the data from the saved scores file and gives a dict with score: username
+    score_dict = {}
+    with open(file, 'r') as f:
+        for line in f:
+            username, score = line.split()
+
+            score_dict[int(score)] = username
+
+    f.close()
+
+    # A little loop to create a list of the five highest scores (last five in the sorted list)
+    scores = sorted(score_dict)
+    high_scores = []
+    for i in range(5):
+        if len(scores) > 0: # Remove highest score and add it to high_scores
+            high_scores.append(scores.pop(-1))
+        else:
+            break
+
+    return_scores = {}
+    for score in high_scores:
+        return_scores[score] = score_dict[score]
+
+    return return_scores
 
 # Draw functions
 def set_text(string, coord_x, coord_y, font_size, color: tuple[int, int, int] = (255, 255, 255)): # Function to set text
 
-    # Taken from notes from class, the early pygame stuff (rewritten so I understand it a little better)
+    # Taken from notes from class, the early pygame stuff (rewritten, so I understand it a little better)
     font = pygame.font.Font('freesansbold.ttf', font_size)
     text = font.render(string, True, color)
     text_rect = text.get_rect()
@@ -756,11 +777,12 @@ def draw_texts(surface, text_list: list[tuple]):
     for text in text_list:
         surface.blit(text[0], text[1])
 
-def game_over_screen(surface, resolution: tuple[int, int], scores: list[int], counters: tuple[int, int]):
+def game_over_screen(surface, resolution: tuple[int, int], scores: list[int], typed_string: str):
 
     # When the ship is dead, display screen with scores!
     x, y = resolution # Unpack coords
     laser_counts = [scores[0] // 1, scores[1] // 3, scores[2] // 2, scores[3] // 2]
+    users_scores = unpack_score_file('scores.txt')
     text_list = [
         set_text('YOUR SCORE:', x * 0.33, y * 0.4, 48),
         set_text(str(sum(scores)), x * 0.33, y * 0.5, 48),
@@ -768,13 +790,20 @@ def game_over_screen(surface, resolution: tuple[int, int], scores: list[int], co
         set_text(f'{laser_counts[0]} x 1 = {scores[0]}', x * 0.66, y * 0.2, 36),
         set_text(f'{laser_counts[3]} x 2 = {scores[3]}', x * 0.66, y * 0.4, 36, (255, 255, 0)),
         set_text(f'{laser_counts[2]} x 2 = {scores[2]}', x * 0.66, y * 0.6, 36, (255, 0, 0)),
-        set_text(f'{laser_counts[1]} x 3 = {scores[1]}', x * 0.66, y * 0.8, 36, (255, 0, 255))
+        set_text(f'{laser_counts[1]} x 3 = {scores[1]}', x * 0.66, y * 0.8, 36, (255, 0, 255)),
+
+        set_text(typed_string, x * 0.33, y * 0.6, 36)
     ]
+
+    i = 0
+    for user in users_scores:
+        i += 1
+        text_list.append(set_text(f'{user}: {users_scores[user]}', x * 0.33, y * 0.7 + i * 30, 24))
 
     draw_texts(surface, text_list)
 
 def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 'pygame.Clock'],
-             prolong_render: list['Animation'], scores: list[int]):
+             prolong_render: list['Animation'], scores: list[int], typed_string: str):
 
     surface.fill('black')
     resolution = surface.get_size()
@@ -785,7 +814,7 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
         for anim in prolong_render:
             anim.draw(surface, anim.index)
 
-        hitbox = ship.draw(surface, lasers)
+        hitbox = ship.draw(surface)
         ship.move(resolution)
 
         # Keep track of dash cooldown
@@ -834,12 +863,12 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
                     laser.update()
 
                 elif laser.ready:
-                    explode = random.random()
+                    explode_chance = random.random()
 
-                    if explode > 0.95:
+                    if explode_chance > 0.95:
                         bomb = laser.explosion(surface)
 
-                        if laser.explode(bomb, hitbox):
+                        if explode(bomb, hitbox):
                             ship.alive = False
                             ship.explode(surface)
 
@@ -850,7 +879,7 @@ def draw_all(surface, ship: 'Ship', lasers: list, clocks: tuple['pygame.Clock', 
                     laser.time += laser.clock.tick()
 
     else:
-        game_over_screen(surface, resolution, scores, (ship.dash_counter, ship.field_counter))
+        game_over_screen(surface, resolution, scores, typed_string)
 
     pygame.display.update()
 
@@ -874,11 +903,12 @@ def main():
 
     # Initialize game parameters
     lasers = []
-    weights = [1, 0, 0, 0] # Debug initialization
     ship = Ship(10, int(resolution[0] * 0.5), int(resolution[1] * 0.5), 0, 0)
     difficulty, time, timer = 1, 0, 500 # Timing and difficulty to make get harder over time
     scores = [0, 0, 0, 0] # Initialize score
     prolong_render = [] # For prolong_explosion()
+    username = '' # Initialized for typing in later
+    username_inputted = False # Making it where you can't put in the same score multiple times
 
     # Initialize cooldown timers and clocks
     clocks = (pygame.time.Clock(), pygame.time.Clock())
@@ -890,7 +920,7 @@ def main():
 
     running = True
     while running:
-        draw_all(surface, ship, lasers, clocks, prolong_render, scores)
+        draw_all(surface, ship, lasers, clocks, prolong_render, scores, username)
 
         for event in pygame.event.get():
             if event.type == QUIT:
@@ -898,38 +928,48 @@ def main():
 
             elif event.type == KEYDOWN:
 
-                # Debug keys!
-                if event.key == K_t:
-                    new_lasers = create_lasers(ship, 5, 0, speed_factor, surface.get_size())
-                    for new_laser in new_lasers:
-                        lasers.append(new_laser)
-                elif event.key == K_y:
-                    new_lasers = create_lasers(ship, 50, 0, speed_factor, surface.get_size())
-                    for new_laser in new_lasers:
-                        lasers.append(new_laser)
-                elif event.key == K_r:
-                    new_lasers = create_lasers(ship, 5, 1, speed_factor, surface.get_size())
-                    for new_laser in new_lasers:
-                        lasers.append(new_laser)
-                elif event.key == K_u:
-                    new_lasers = create_lasers(ship, 5, 2, speed_factor, surface.get_size())
-                    for new_laser in new_lasers:
-                        lasers.append(new_laser)
-                elif event.key == K_i:
-                    new_lasers = create_lasers(ship, 5, 3, speed_factor, surface.get_size())
-                    for new_laser in new_lasers:
-                        lasers.append(new_laser)
+                if ship.alive:
+                    # Debug keys!
+                    if event.key == K_t:
+                        new_lasers = create_lasers(ship, 5, 0, speed_factor, surface.get_size())
+                        for new_laser in new_lasers:
+                            lasers.append(new_laser)
+                    elif event.key == K_y:
+                        new_lasers = create_lasers(ship, 50, 0, speed_factor, surface.get_size())
+                        for new_laser in new_lasers:
+                            lasers.append(new_laser)
+                    elif event.key == K_r:
+                        new_lasers = create_lasers(ship, 5, 1, speed_factor, surface.get_size())
+                        for new_laser in new_lasers:
+                            lasers.append(new_laser)
+                    elif event.key == K_u:
+                        new_lasers = create_lasers(ship, 5, 2, speed_factor, surface.get_size())
+                        for new_laser in new_lasers:
+                            lasers.append(new_laser)
+                    elif event.key == K_i:
+                        new_lasers = create_lasers(ship, 5, 3, speed_factor, surface.get_size())
+                        for new_laser in new_lasers:
+                            lasers.append(new_laser)
 
-                # Game keys!
-                elif event.key == K_SPACE:
-                    ship.dash(surface)
-                elif event.key == K_f:
-                    if not ship.used_field_cooldown:
-                        ship.used_field, ship.used_field_cooldown = True, True
-                        ship.field_counter += 1
+                    # Game keys!
+                    elif event.key == K_SPACE:
+                        ship.dash(surface)
+                    elif event.key == K_f:
+                        if not ship.used_field_cooldown:
+                            ship.used_field, ship.used_field_cooldown = True, True
+                            ship.field_counter += 1
 
-                        animation = Animation(ship, pygame.time.Clock(), 1, 750)
-                        prolong_render.append(animation)
+                            animation = Animation(ship, pygame.time.Clock(), 1, 750)
+                            prolong_render.append(animation)
+
+                elif not username_inputted:
+                    if event.key == K_RETURN:
+                        save_score_to_file('scores.txt', sum(scores), username)
+                        username_inputted = True
+                    elif event.key == K_BACKSPACE:
+                        username = username[:-1]
+                    else:
+                        username += event.unicode
 
 
         keys = pygame.key.get_pressed()
@@ -945,7 +985,7 @@ def main():
         # Remove distant, out of sight lasers
         remove_lasers = []
         for laser in lasers:
-            destroy = laser.should_destroy(1, surface.get_size())
+            destroy = laser.should_destroy(surface.get_size())
             if destroy:
                 remove_lasers.append(laser)
 
@@ -1004,7 +1044,6 @@ def main():
         pygame.time.delay(4)
         time += clock.tick() # Tick the clock so it slowly adds up to 3000 ms and then resets in the if statement above
 
-    print(sum(scores))
     pygame.quit()
 
 main()
